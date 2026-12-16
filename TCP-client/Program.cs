@@ -14,9 +14,7 @@ internal static class Program
     {
         SafeClear();
 
-        Console.WriteLine("==============================");
-        Console.WriteLine("       KOMMUNAL BOT");
-        Console.WriteLine("==============================");
+        Console.WriteLine("Bot");
 
         Console.Write("\nServerns IP-adress: ");
         string? input = Console.ReadLine();
@@ -65,9 +63,7 @@ internal static class Program
 
             SafeClear();
 
-            Console.WriteLine("==============================");
-            Console.WriteLine("       BOTREGISTRERING");
-            Console.WriteLine("==============================");
+            Console.WriteLine("Bot");
 
             Console.WriteLine("\nTillgängliga robottyper:");
 
@@ -128,23 +124,19 @@ internal static class Program
                 return;
             }
 
+            string botName = response.GetProperty("botType").GetString() ?? "Bot";
             string botId = response.GetProperty("botId").GetString() ?? "";
-            string botType = response.GetProperty("botType").GetString() ?? "";
-            string zone = response.GetProperty("zone").GetString() ?? "";
+            string statusMessage = "";
 
-            // Huvudmenyn för botens händelser.
             while (true)
             {
                 SafeClear();
 
-                Console.WriteLine("================================");
-                Console.WriteLine("          KOMMUNAL BOT");
-                Console.WriteLine("================================");
-                Console.WriteLine($"Bot-ID:  {botId}");
-                Console.WriteLine($"Typ:     {botType}");
-                Console.WriteLine($"Zon:     {zone}");
-                Console.WriteLine("Status:  Ansluten");
-                Console.WriteLine("================================");
+                Console.WriteLine("=== BOT ===");
+                Console.WriteLine("Anslutning: Ansluten");
+                Console.WriteLine($"Bot: {botName} | ID: {botId}");
+                if (!string.IsNullOrEmpty(statusMessage))
+                    Console.WriteLine($"Status: {statusMessage}");
 
                 Console.WriteLine("\nTillgängliga händelser:");
 
@@ -159,39 +151,38 @@ internal static class Program
 
                 Console.Write("\nVälj händelse: ");
 
-                string? choice = Console.ReadLine();
+                string choice = Console.ReadLine() ?? "";
+
+                if (choice == "0")
+                    break;
 
                 if (!int.TryParse(choice, out int eventId))
                 {
-                    Console.WriteLine("Ogiltigt val.");
-                    await Task.Delay(1000);
+                    statusMessage = "Ogiltigt val.";
                     continue;
                 }
-
-                if (eventId == 0)
-                    break;
 
                 bool validEvent = events.EnumerateArray().Any(option =>
                     option.GetProperty("id").GetInt32() == eventId);
 
                 if (!validEvent)
                 {
-                    Console.WriteLine("Okänd händelse.");
-                    await Task.Delay(1000);
+                    statusMessage = "Okänd händelse.";
                     continue;
                 }
 
                 await SendMessageAsync(stream, new
                 {
                     type = "event",
-                    eventId
+                    eventId,
+                    timestamp = DateTimeOffset.UtcNow
                 });
 
                 string? eventResponse = await reader.ReadLineAsync();
 
                 if (eventResponse == null)
                 {
-                    Console.WriteLine("\nServern kopplades från.");
+                    statusMessage = "Frånkopplad från servern.";
                     break;
                 }
 
@@ -200,22 +191,12 @@ internal static class Program
 
                 JsonElement eventResult = eventDocument.RootElement;
 
-                SafeClear();
-
-                Console.WriteLine("================================");
-                Console.WriteLine("          HÄNDELSE SKICKAD");
-                Console.WriteLine("================================");
-
                 if (eventResult.GetProperty("type").GetString() ==
                     "event_received")
                 {
-                    Console.WriteLine(
-                        $"Bot:    {eventResult.GetProperty("botId").GetString()}");
-
-                    Console.WriteLine(
-                        $"Händelse: {eventResult.GetProperty("eventName").GetString()}");
-
-                    Console.WriteLine("Status: Mottagen av servern");
+                    string eventName =
+                        eventResult.GetProperty("eventName").GetString() ?? "";
+                    statusMessage = $"{eventName} mottagen.";
                 }
                 else
                 {
@@ -223,13 +204,8 @@ internal static class Program
                         ? errorMessage.GetString() ?? "Okänt fel."
                         : "Okänt fel.";
 
-                    Console.WriteLine($"Fel: {error}");
+                    statusMessage = $"Fel: {error}";
                 }
-
-                Console.WriteLine("================================");
-                Console.WriteLine("\nTryck på Enter för att fortsätta...");
-
-                Console.ReadLine();
             }
         }
         catch (SocketException ex)
